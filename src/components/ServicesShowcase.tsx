@@ -18,7 +18,17 @@ export function ServicesShowcase() {
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
+    let raf = 0;
+
     const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        updateProgress();
+      });
+    };
+
+    const updateProgress = () => {
       const el = sectionRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
@@ -27,12 +37,13 @@ export function ServicesShowcase() {
       setProgress(scrolled / total);
     };
 
-    onScroll();
+    updateProgress();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      cancelAnimationFrame(raf);
     };
   }, []);
 
@@ -106,6 +117,7 @@ export function ServicesShowcase() {
           .service-item {
             font-size: 0.72rem;
             letter-spacing: 0.04em;
+            backdrop-filter: blur(4px);
           }
         }
       `}</style>

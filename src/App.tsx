@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ClientOnly } from "@/components/ClientOnly";
 import { Contact } from "@/components/Contact";
 import { Gallery } from "@/components/Gallery";
@@ -15,6 +15,21 @@ const PoolScene = lazy(() =>
 
 export function App() {
   const [entered, setEntered] = useState(false);
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 700px)").matches,
+  );
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 700px)");
+    const onChange = () => setIsMobile(query.matches);
+    onChange();
+    if (query.addEventListener) query.addEventListener("change", onChange);
+    else query.addListener(onChange);
+    return () => {
+      if (query.removeEventListener) query.removeEventListener("change", onChange);
+      else query.removeListener(onChange);
+    };
+  }, []);
 
   return (
     <main className="relative bg-[#031119] text-white">
@@ -28,8 +43,12 @@ export function App() {
 
       <section className="relative h-screen w-full overflow-hidden">
         <ClientOnly fallback={null}>
-          <Suspense fallback={null}>
-            <PoolScene />
+          <Suspense
+            fallback={
+              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(34,211,238,0.2),transparent_62%)]" />
+            }
+          >
+            {(!isMobile || entered) && <PoolScene />}
           </Suspense>
         </ClientOnly>
 

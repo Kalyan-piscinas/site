@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Float } from "@react-three/drei";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import * as THREE from "three";
 
 function roundedRectShape(width: number, depth: number, radius: number) {
@@ -63,9 +63,13 @@ function CopingRing() {
   );
 }
 
-function WaterSurface() {
+function WaterSurface({ isMobile }: { isMobile: boolean }) {
   const meshRef = useRef<THREE.Mesh>(null);
-  const geom = useMemo(() => new THREE.PlaneGeometry(5.18, 2.36, 140, 64), []);
+  const frameRef = useRef(0);
+  const geom = useMemo(
+    () => new THREE.PlaneGeometry(5.18, 2.36, isMobile ? 52 : 120, isMobile ? 22 : 54),
+    [isMobile],
+  );
   const basePositions = useMemo(() => {
     const arr = geom.attributes.position.array as Float32Array;
     return new Float32Array(arr);
@@ -73,6 +77,9 @@ function WaterSurface() {
 
   useFrame(({ clock }) => {
     if (!meshRef.current) return;
+    frameRef.current += 1;
+    if (isMobile && frameRef.current % 2 !== 0) return;
+
     const t = clock.getElapsedTime();
     const pos = geom.attributes.position.array as Float32Array;
     for (let i = 0; i < pos.length; i += 3) {
@@ -84,7 +91,7 @@ function WaterSurface() {
         Math.sin((x - y) * 6.0 + t * 1.6) * 0.01;
     }
     geom.attributes.position.needsUpdate = true;
-    geom.computeVertexNormals();
+    if (!isMobile) geom.computeVertexNormals();
   });
 
   return (
@@ -112,7 +119,7 @@ function WaterSurface() {
   );
 }
 
-function TileFloor() {
+function TileFloor({ isMobile }: { isMobile: boolean }) {
   const matRef = useRef<THREE.MeshStandardMaterial>(null);
 
   useFrame(({ clock }) => {
@@ -135,13 +142,13 @@ function TileFloor() {
           opacity={0.36}
         />
       </mesh>
-      {Array.from({ length: 10 }).map((_, i) => (
+      {Array.from({ length: isMobile ? 6 : 10 }).map((_, i) => (
         <mesh key={`x-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[-2.25 + i * 0.5, 0.012, 0]}>
           <planeGeometry args={[0.012, 2.08]} />
           <meshBasicMaterial color="#dffbff" transparent opacity={0.22} />
         </mesh>
       ))}
-      {Array.from({ length: 5 }).map((_, i) => (
+      {Array.from({ length: isMobile ? 3 : 5 }).map((_, i) => (
         <mesh key={`z-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, -0.86 + i * 0.43]}>
           <planeGeometry args={[4.8, 0.012]} />
           <meshBasicMaterial color="#dffbff" transparent opacity={0.18} />
@@ -182,17 +189,17 @@ function PoolWalls() {
   );
 }
 
-function Caustics() {
+function Caustics({ isMobile }: { isMobile: boolean }) {
   const ref = useRef<THREE.Group>(null);
   const patches = useMemo(
     () =>
-      Array.from({ length: 30 }, (_, i) => ({
+      Array.from({ length: isMobile ? 12 : 26 }, (_, i) => ({
         x: -2.2 + ((i * 37) % 44) / 10,
         z: -0.95 + ((i * 23) % 20) / 10,
         s: 0.12 + ((i * 11) % 12) / 100,
         r: (i * 0.73) % Math.PI,
       })),
-    [],
+    [isMobile],
   );
 
   useFrame(({ clock }) => {
@@ -211,7 +218,7 @@ function Caustics() {
           position={[p.x, 0.02 + (i % 3) * 0.002, p.z]}
           scale={[p.s * 1.9, p.s * 0.42, 1]}
         >
-          <circleGeometry args={[1, 32]} />
+          <circleGeometry args={[1, isMobile ? 16 : 28]} />
           <meshBasicMaterial color="#e9feff" transparent opacity={0.12} depthWrite={false} />
         </mesh>
       ))}
@@ -219,16 +226,16 @@ function Caustics() {
   );
 }
 
-function DeckDetails() {
+function DeckDetails({ isMobile }: { isMobile: boolean }) {
   return (
     <group position={[0, -0.08, 0]}>
-      {Array.from({ length: 12 }).map((_, i) => (
+      {Array.from({ length: isMobile ? 7 : 12 }).map((_, i) => (
         <mesh key={`deck-x-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[-3.3 + i * 0.6, 0.002, 0]}>
           <planeGeometry args={[0.01, 4.5]} />
           <meshBasicMaterial color="#b8c1c6" transparent opacity={0.18} />
         </mesh>
       ))}
-      {Array.from({ length: 8 }).map((_, i) => (
+      {Array.from({ length: isMobile ? 5 : 8 }).map((_, i) => (
         <mesh key={`deck-z-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.003, -2.15 + i * 0.6]}>
           <planeGeometry args={[7.5, 0.01]} />
           <meshBasicMaterial color="#b8c1c6" transparent opacity={0.14} />
@@ -255,16 +262,35 @@ function FloatingLeaf({ x, z, delay = 0 }: { x: number; z: number; delay?: numbe
   );
 }
 
-function PoolShell() {
+function FloatingPoolGroup({
+  children,
+  isMobile,
+}: {
+  children: ReactNode;
+  isMobile: boolean;
+}) {
+  const ref = useRef<THREE.Group>(null);
+
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const t = clock.getElapsedTime();
+    ref.current.position.y = Math.sin(t * (isMobile ? 0.34 : 0.5)) * (isMobile ? 0.014 : 0.026);
+    ref.current.rotation.z = Math.sin(t * 0.28) * (isMobile ? 0.003 : 0.006);
+  });
+
+  return <group ref={ref}>{children}</group>;
+}
+
+function PoolShell({ isMobile }: { isMobile: boolean }) {
   return (
     <group>
       <RoundedSurface width={8.0} depth={4.7} radius={0.7} y={-0.9} color="#d5d9db" roughness={0.82} />
-      <DeckDetails />
+      <DeckDetails isMobile={isMobile} />
       <PoolWalls />
-      <TileFloor />
+      <TileFloor isMobile={isMobile} />
       <CopingRing />
-      <WaterSurface />
-      <Caustics />
+      <WaterSurface isMobile={isMobile} />
+      <Caustics isMobile={isMobile} />
       <FloatingLeaf x={-1.55} z={0.58} />
       <FloatingLeaf x={1.35} z={-0.42} delay={1.8} />
     </group>
@@ -276,25 +302,41 @@ function PoolModel() {
   const isMobile = width < 700;
 
   return (
-    <Float speed={0.5} rotationIntensity={0.035} floatIntensity={0.07}>
+    <FloatingPoolGroup isMobile={isMobile}>
       <group
         rotation={[0, -0.34, 0]}
         scale={isMobile ? 0.34 : 0.58}
         position={[0, isMobile ? 0.18 : -0.02, isMobile ? -0.02 : 0]}
       >
-        <PoolShell />
+        <PoolShell isMobile={isMobile} />
       </group>
-    </Float>
+    </FloatingPoolGroup>
   );
 }
 
 export function PoolScene() {
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 700px)").matches,
+  );
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 700px)");
+    const onChange = () => setIsMobile(query.matches);
+    onChange();
+    if (query.addEventListener) query.addEventListener("change", onChange);
+    else query.addListener(onChange);
+    return () => {
+      if (query.removeEventListener) query.removeEventListener("change", onChange);
+      else query.removeListener(onChange);
+    };
+  }, []);
+
   return (
     <Canvas
-      dpr={[1, 2]}
+      dpr={isMobile ? [1, 1.15] : [1, 2]}
       camera={{ position: [0.18, 2.55, 6.15], fov: 34 }}
-      gl={{ alpha: true, antialias: true }}
-      shadows
+      gl={{ alpha: true, antialias: !isMobile, powerPreference: "high-performance" }}
+      shadows={!isMobile}
       className="!absolute inset-0"
     >
       <ambientLight intensity={0.42} />
@@ -302,15 +344,14 @@ export function PoolScene() {
         position={[5.5, 7.5, 3.5]}
         intensity={1.45}
         color="#fff5dc"
-        castShadow
-        shadow-mapSize={[1024, 1024]}
+        castShadow={!isMobile}
+        shadow-mapSize={isMobile ? [256, 256] : [1024, 1024]}
       />
       <directionalLight position={[-4, 3, -2]} intensity={0.52} color="#5be8ff" />
       <pointLight position={[0, 1.45, 1.8]} intensity={0.68} color="#c9f9ff" />
 
       <PoolModel />
 
-      <Environment preset="sunset" />
     </Canvas>
   );
 }

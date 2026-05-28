@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import waterTexture from "@/assets/water-tornado-reference.jpg";
 import poolBackdrop from "@/assets/pool-finished.jpg";
 
-const EDGE_PARTICLE_COUNT = 64;
-const FALL_DROP_COUNT = 72;
+const EDGE_PARTICLE_COUNT = 52;
+const FALL_DROP_COUNT = 58;
+const MOBILE_EDGE_PARTICLE_COUNT = 18;
+const MOBILE_FALL_DROP_COUNT = 26;
 
 function edgeParticleStyle(i: number): CSSProperties {
   const side = i % 4;
@@ -53,13 +55,37 @@ export function TornadoBackdrop() {
   const lastScrollY = useRef(0);
   const boost = useRef(0);
   const flow = useRef(0);
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 700px)").matches,
+  );
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 700px)");
+    const onChange = () => setIsMobile(query.matches);
+    onChange();
+    if (query.addEventListener) query.addEventListener("change", onChange);
+    else query.addListener(onChange);
+    return () => {
+      if (query.removeEventListener) query.removeEventListener("change", onChange);
+      else query.removeListener(onChange);
+    };
+  }, []);
+
   const edgeParticles = useMemo(
-    () => Array.from({ length: EDGE_PARTICLE_COUNT }, (_, i) => edgeParticleStyle(i)),
-    [],
+    () =>
+      Array.from(
+        { length: isMobile ? MOBILE_EDGE_PARTICLE_COUNT : EDGE_PARTICLE_COUNT },
+        (_, i) => edgeParticleStyle(i),
+      ),
+    [isMobile],
   );
   const fallDrops = useMemo(
-    () => Array.from({ length: FALL_DROP_COUNT }, (_, i) => fallDropStyle(i)),
-    [],
+    () =>
+      Array.from(
+        { length: isMobile ? MOBILE_FALL_DROP_COUNT : FALL_DROP_COUNT },
+        (_, i) => fallDropStyle(i),
+      ),
+    [isMobile],
   );
 
   useEffect(() => {
@@ -68,22 +94,31 @@ export function TornadoBackdrop() {
     const onScroll = () => {
       const dy = Math.abs(window.scrollY - lastScrollY.current);
       lastScrollY.current = window.scrollY;
-      boost.current = Math.min(boost.current + dy * 0.003, 1.1);
+      boost.current = Math.min(boost.current + dy * (isMobile ? 0.0016 : 0.003), 1.1);
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });
 
     let raf = 0;
-    const tick = () => {
+    let lastFrame = 0;
+    const tick = (time = 0) => {
+      if (isMobile && time - lastFrame < 33) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      lastFrame = time;
+
       const maxScroll = Math.max(
         1,
         document.documentElement.scrollHeight - window.innerHeight,
       );
       const progress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
-      boost.current *= 0.92;
+      boost.current *= isMobile ? 0.86 : 0.92;
 
-      const speed = 0.92 + progress * 0.88 + boost.current * 3.6;
-      flow.current = (flow.current + speed * 3.8) % 1800;
+      const speed = isMobile
+        ? 0.58 + progress * 0.46 + boost.current * 1.5
+        : 0.92 + progress * 0.88 + boost.current * 3.6;
+      flow.current = (flow.current + speed * (isMobile ? 2.4 : 3.8)) % 1800;
 
       if (stageRef.current) {
         stageRef.current.style.setProperty("--fall-flow", `${flow.current}px`);
@@ -106,7 +141,7 @@ export function TornadoBackdrop() {
       window.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [isMobile]);
 
   return (
     <div
@@ -355,14 +390,40 @@ export function TornadoBackdrop() {
         }
 
         @media (max-width: 700px) {
+          .edge-water-particles {
+            opacity: 0.5;
+          }
+
           .waterfall-stage {
             width: clamp(148px, 42vw, 220px);
             height: 128vh;
-            opacity: 0.58;
+            opacity: 0.46;
           }
 
           .waterfall-stream {
             width: 86%;
+            box-shadow:
+              inset 0 0 22px rgba(255, 255, 255, 0.2),
+              inset 0 0 42px rgba(14, 165, 233, 0.26);
+          }
+
+          .waterfall-glow {
+            filter: blur(22px);
+          }
+
+          .waterfall-texture {
+            opacity: 0.12;
+            filter: saturate(1.1);
+          }
+
+          .waterfall-stream::before,
+          .waterfall-stream::after,
+          .waterfall-ribbon {
+            opacity: 0.34;
+          }
+
+          .fall-drop {
+            box-shadow: 0 0 5px rgba(125, 211, 252, 0.42);
           }
         }
       `}</style>

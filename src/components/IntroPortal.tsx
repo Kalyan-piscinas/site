@@ -7,9 +7,9 @@ export function IntroPortal({ onEnter }: { onEnter: () => void }) {
   const [exiting, setExiting] = useState(false);
   const [clickPoint, setClickPoint] = useState({ x: 50, y: 50 });
   const enteringRef = useRef(false);
-  const glassDrops = useMemo(() => Array.from({ length: 72 }), []);
-  const mistParticles = useMemo(() => Array.from({ length: 44 }), []);
-  const ripples = useMemo(() => Array.from({ length: 4 }), []);
+  const glassDrops = useMemo(() => Array.from({ length: 46 }), []);
+  const mistParticles = useMemo(() => Array.from({ length: 24 }), []);
+  const ripples = useMemo(() => Array.from({ length: 3 }), []);
 
   const handleEnter = (event?: PointerEvent<HTMLDivElement> | MouseEvent<HTMLDivElement>) => {
     if (enteringRef.current) return;
@@ -289,6 +289,37 @@ export function IntroPortal({ onEnter }: { onEnter: () => void }) {
         @keyframes backgroundReveal {
           0% { opacity: 1; filter: blur(15px) brightness(0.72) saturate(1.36); }
           100% { opacity: 0; filter: blur(24px) brightness(0.9) saturate(1.5); }
+        }
+
+        @media (max-width: 700px) {
+          .intro-pool-bg {
+            filter: blur(10px) brightness(0.68) saturate(1.22);
+          }
+
+          .wet-glass {
+            backdrop-filter: blur(3px);
+            box-shadow: inset 0 0 42px rgba(240,249,255,0.06);
+          }
+
+          .wet-glass::before {
+            opacity: 0.34;
+          }
+
+          .wet-glass::after {
+            animation: none;
+            opacity: 0.28;
+          }
+
+          .glass-drop:nth-child(n+31),
+          .intro-mist-particle:nth-child(n+15) {
+            display: none;
+          }
+
+          .intro-main-copy {
+            text-shadow:
+              0 0 7px rgba(103, 232, 249, 0.76),
+              0 0 20px rgba(14, 165, 233, 0.42);
+          }
         }
       `}</style>
     </div>

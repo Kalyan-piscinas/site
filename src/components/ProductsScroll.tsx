@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Product3D, type ProductKind } from "./Product3D";
 import cloroPng from "@/assets/products/cloro-hidroall.png";
 import sulfatoPng from "@/assets/products/sulfato-chepplier.png";
 import bicarbonatoPng from "@/assets/products/bicarbonato-bel.png";
 import aspiradorPng from "@/assets/products/aspirador-piscina.png";
 import raquetePng from "@/assets/products/raquete-limpeza.png";
 import escovaPng from "@/assets/products/escova-piscina.png";
+
+type ProductKind = "cloro" | "sulfato" | "bicarbonato" | "aspirador" | "raquete" | "escova";
 
 type Product = {
   kind: ProductKind;
@@ -80,7 +81,7 @@ function ProductVisual({
   spin: number;
   local: number;
 }) {
-  if (!product.image) return <Product3D kind={product.kind} spin={spin} />;
+  if (!product.image) return null;
 
   const settle = clamp01(local / 0.34);
   const exit = local > 0.82 ? clamp01((1 - local) / 0.18) : 1;
@@ -88,7 +89,7 @@ function ProductVisual({
   const floatY = Math.sin(spin * 1.2) * 8;
 
   return (
-    <div className="absolute inset-0 flex items-center justify-center px-8">
+    <div className="product-visual-shell absolute inset-0 flex items-center justify-center px-8">
       <img
         key={product.kind}
         src={product.image}
@@ -109,10 +110,20 @@ export function ProductsScroll() {
   const sectionRef = useRef<HTMLElement>(null);
   const [progress, setProgress] = useState(0);
   const [active, setActive] = useState(0);
-  const sectionHeight = PRODUCTS.length * 150;
+  const sectionHeight = PRODUCTS.length * 155;
 
   useEffect(() => {
+    let raf = 0;
+
     const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        updateProgress();
+      });
+    };
+
+    const updateProgress = () => {
       const el = sectionRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
@@ -123,9 +134,14 @@ export function ProductsScroll() {
       setActive(Math.min(PRODUCTS.length - 1, Math.floor(p * PRODUCTS.length)));
     };
 
-    onScroll();
+    updateProgress();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      cancelAnimationFrame(raf);
+    };
   }, []);
 
   const product = PRODUCTS[active];
@@ -134,7 +150,7 @@ export function ProductsScroll() {
   const translateY = (1 - local) * 54 - 25;
   const spin = local * Math.PI * 2;
   const fade = local < 0.16 ? local / 0.16 : local > 0.82 ? (1 - local) / 0.18 : 1;
-  const infoIn = clamp01((local - 0.38) / 0.18);
+  const infoIn = clamp01((local - 0.5) / 0.18);
   const infoOut = local > 0.84 ? clamp01((1 - local) / 0.16) : 1;
   const infoOpacity = infoIn * infoOut;
 
@@ -179,7 +195,7 @@ export function ProductsScroll() {
         </div>
 
         <div
-          className="absolute right-3 top-[66%] z-30 w-[min(78vw,250px)] -translate-y-1/2 md:right-12 md:top-1/2 md:w-auto md:max-w-[270px]"
+          className="product-info-panel absolute right-3 top-[66%] z-30 w-[min(78vw,250px)] -translate-y-1/2 md:right-12 md:top-1/2 md:w-auto md:max-w-[270px]"
           style={{
             opacity: infoOpacity,
             transform: `translateY(calc(-50% + ${(1 - infoIn) * 18}px))`,
@@ -229,15 +245,39 @@ export function ProductsScroll() {
         .product-png {
           width: min(58vw, 560px);
           filter:
-            drop-shadow(0 30px 42px rgba(0, 0, 0, 0.42))
-            drop-shadow(0 0 32px rgba(125, 211, 252, 0.22));
+            drop-shadow(0 24px 34px rgba(0, 0, 0, 0.36))
+            drop-shadow(0 0 22px rgba(125, 211, 252, 0.18));
           transition: filter 0.25s ease;
           will-change: transform, opacity;
         }
 
         @media (max-width: 700px) {
+          .product-visual-shell {
+            align-items: flex-start;
+            padding-top: 15vh;
+            padding-bottom: 42vh;
+          }
+
           .product-png {
-            width: min(78vw, 330px);
+            width: min(68vw, 270px);
+            max-height: 29vh !important;
+            filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.34));
+          }
+
+          .product-info-panel {
+            left: 24px;
+            right: 24px;
+            top: auto;
+            bottom: 86px;
+            width: auto;
+            max-width: none;
+            transform: translateY(0) !important;
+          }
+
+          .product-info-panel > div {
+            padding: 0.85rem;
+            backdrop-filter: blur(6px);
+            background: rgba(3, 17, 25, 0.86);
           }
         }
       `}</style>

@@ -36,7 +36,17 @@ export function Gallery() {
   const neonOpacity = clamp01(progress * 8) * clamp01((1 - progress) * 8);
 
   useEffect(() => {
+    let raf = 0;
+
     const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        updateProgress();
+      });
+    };
+
+    const updateProgress = () => {
       const el = sectionRef.current;
       if (!el) return;
 
@@ -46,12 +56,13 @@ export function Gallery() {
       setProgress(scrolled / total);
     };
 
-    onScroll();
+    updateProgress();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      cancelAnimationFrame(raf);
     };
   }, []);
 
@@ -126,6 +137,7 @@ export function Gallery() {
                         src={item.src}
                         alt={item.label}
                         loading="lazy"
+                        decoding="async"
                         className="absolute inset-0 h-full w-full object-cover"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/82 via-black/18 to-transparent" />
@@ -244,8 +256,13 @@ export function Gallery() {
         }
 
         @media (max-width: 700px) {
+          .gallery-neon-frame {
+            animation-duration: 9s;
+          }
+
           .gallery-photo {
             height: min(52vh, 470px);
+            box-shadow: 0 16px 34px rgba(0, 0, 0, 0.34);
           }
         }
       `}</style>
